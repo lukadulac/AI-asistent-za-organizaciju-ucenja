@@ -11,6 +11,7 @@ import { requireAuth } from "./middleware/requireAuth.js";
 import { requireRole } from "./middleware/requireRole.js";
 import { subjectsRouter } from "./subjects/subjects.routes.js";
 import { tasksRouter } from "./tasks/tasks.routes.js";
+import { plansRouter } from "./plans/plans.routes.js";
 
 export const app = express();
 
@@ -33,6 +34,7 @@ app.get("/api/v1/health", async (req, res) => {
 app.use("/api/v1/auth", authRouter);
 app.use("/api/v1/subjects", subjectsRouter)
 app.use("/api/v1/tasks", tasksRouter);
+app.use("/api/v1/plans", plansRouter);
 // Ne-admin dobija 403 za bilo koju /admin putanju, pre nego što se proveri da li ruta postoji
 app.use("/api/v1/admin", requireAuth, requireRole("admin"), adminRouter);
 app.use(notFound);

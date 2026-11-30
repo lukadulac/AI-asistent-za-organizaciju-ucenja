@@ -16,6 +16,8 @@ const envSchema = z.object({
     // Frontend: tu vodi link za reset lozinke
     FRONTEND_URL: z.url(),
     JWT_SECRET: z.string().min(32),
+    // Koji AI pravi plan učenja: fake = predvidiv raspored bez mreže (testovi)
+    AI_PROVIDER: z.enum(["fake"]),
 })
 
 const parsed = envSchema.safeParse(process.env);
