@@ -1,5 +1,6 @@
 import { env } from "../config/env.js";
 import { fakePlanGenerator } from "./fakePlanGenerator.js";
+import { createGeminiPlanGenerator } from "./geminiPlanGenerator.js";
 
 export type Priority = "low" | "medium" | "high";
 
@@ -40,13 +41,11 @@ export interface PlanGenerator {
 	generatePlan(input: PlanGeneratorInput): Promise<unknown>;
 }
 
-// Generator baca ovo kad odgovor ne može ni da se pročita (npr. neispravan JSON);
-// tretira se isto kao predlog koji ne prolazi proveru
-export class AiInvalidResponseError extends Error {}
-
 export function getPlanGenerator(): PlanGenerator {
 	switch (env.AI_PROVIDER) {
 		case "fake":
 			return fakePlanGenerator;
+		case "gemini":
+			return createGeminiPlanGenerator(env.GEMINI_API_KEY!, env.GEMINI_MODEL);
 	}
 }

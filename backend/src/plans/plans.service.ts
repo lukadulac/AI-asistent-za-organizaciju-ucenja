@@ -2,7 +2,8 @@ import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { inTransaction, pool } from "../db/pool.js";
 import { HttpError } from "../utils/HttpError.js";
 import { eachDay, todayUtc } from "../utils/dates.js";
-import { AiInvalidResponseError, getPlanGenerator } from "../ai/planGenerator.js";
+import { getPlanGenerator } from "../ai/planGenerator.js";
+import { AiInvalidResponseError, AiUnavailableError } from "../ai/errors.js";
 import type { PlanGeneratorInput, PlanProposal, PlanTaskInput, Priority, ProposedActivity } from "../ai/planGenerator.js";
 import { checkProposal } from "./plans.proposal.js";
 import type { PlanCreateInput } from "./plans.schemas.js";
@@ -62,6 +63,9 @@ async function generateValidProposal(input: PlanGeneratorInput): Promise<PlanPro
 		try {
 			raw = await generator.generatePlan(input);
 		} catch (err) {
+			if (err instanceof AiUnavailableError) {
+				throw new HttpError(503, "AI_UNAVAILABLE", "AI servis trenutno nije dostupan, pokušajte kasnije.");
+			}
 			if (!(err instanceof AiInvalidResponseError)) throw err;
 			console.warn(`AI predlog odbijen (pokušaj ${attempt}): ${err.message}`);
 			continue;

@@ -16,8 +16,13 @@ const envSchema = z.object({
     // Frontend: tu vodi link za reset lozinke
     FRONTEND_URL: z.url(),
     JWT_SECRET: z.string().min(32),
-    // Koji AI pravi plan učenja: fake = predvidiv raspored bez mreže (testovi)
-    AI_PROVIDER: z.enum(["fake"]),
+    // Koji AI pravi plan učenja: fake = predvidiv raspored bez mreže (testovi), gemini = Google Gemini
+    AI_PROVIDER: z.enum(["fake", "gemini"]),
+    GEMINI_API_KEY: z.string().optional(),
+    GEMINI_MODEL: z.string().min(1).default("gemini-3.5-flash-lite"),
+}).refine((e) => e.AI_PROVIDER !== "gemini" || e.GEMINI_API_KEY, {
+    message: "GEMINI_API_KEY je obavezan kada je AI_PROVIDER=gemini.",
+    path: ["GEMINI_API_KEY"],
 })
 
 const parsed = envSchema.safeParse(process.env);
