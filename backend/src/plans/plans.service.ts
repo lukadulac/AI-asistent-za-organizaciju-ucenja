@@ -2,11 +2,13 @@ import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { inTransaction, pool } from "../db/pool.js";
 import { HttpError } from "../utils/HttpError.js";
 import { eachDay, todayUtc } from "../utils/dates.js";
-import { getPlanGenerator } from "../ai/planGenerator.js";
-import type { PlanTaskInput, Priority, ProposedActivity } from "../ai/planGenerator.js";
+import { AiInvalidResponseError, getPlanGenerator } from "../ai/planGenerator.js";
+import type { PlanGeneratorInput, PlanProposal, PlanTaskInput, Priority, ProposedActivity } from "../ai/planGenerator.js";
+import { checkProposal } from "./plans.proposal.js";
 import type { PlanCreateInput } from "./plans.schemas.js";
 
 const MAX_TASKS_FOR_AI = 100;
+const AI_ATTEMPTS = 2;
 
 const planNotFound = () => new HttpError(404, "PLAN_NOT_FOUND", "Plan nije pronađen.");
 
@@ -51,6 +53,28 @@ export function computeIsFeasible(
 		});
 }
 
+// Predlog se proverava pre čuvanja; neispravan se ponavlja jednom, pa 502 (ništa se ne čuva)
+async function generateValidProposal(input: PlanGeneratorInput): Promise<PlanProposal> {
+	const generator = getPlanGenerator();
+
+	for (let attempt = 1; attempt <= AI_ATTEMPTS; attempt++) {
+		let raw: unknown;
+		try {
+			raw = await generator.generatePlan(input);
+		} catch (err) {
+			if (!(err instanceof AiInvalidResponseError)) throw err;
+			console.warn(`AI predlog odbijen (pokušaj ${attempt}): ${err.message}`);
+			continue;
+		}
+
+		const check = checkProposal(raw, input);
+		if (check.ok) return check.proposal;
+		console.warn(`AI predlog odbijen (pokušaj ${attempt}): ${check.reason}`);
+	}
+
+	throw new HttpError(502, "AI_INVALID_RESPONSE", "AI je vratio neispravan plan. Pokušajte ponovo.");
+}
+
 export async function createPlan(userId: number, input: PlanCreateInput) {
 	const { periodStart, periodEnd } = input;
 	const name = input.name ?? `Plan ${shortDate(periodStart)}–${shortDate(periodEnd)}`;
@@ -67,7 +91,7 @@ export async function createPlan(userId: number, input: PlanCreateInput) {
 	}
 
 	// AI poziv je van transakcije: može da traje sekundama
-	const proposal = await getPlanGenerator().generatePlan({
+	const proposal = await generateValidProposal({
 		today: todayUtc(),
 		periodStart,
 		periodEnd,
