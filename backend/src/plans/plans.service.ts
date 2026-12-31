@@ -145,6 +145,25 @@ function withSortOrder(activities: ProposedActivity[]) {
 	});
 }
 
+export async function listPlans(userId: number) {
+	const [rows] = await pool.execute<RowDataPacket[]>(
+		`SELECT id, name, period_start AS periodStart, period_end AS periodEnd,
+		        is_feasible AS isFeasible, created_at AS createdAt
+		 FROM plans
+		 WHERE user_id = ?
+		 ORDER BY created_at DESC, id DESC`,
+		[userId],
+	);
+	return rows.map((row) => ({
+		id: row.id as number,
+		name: row.name as string,
+		periodStart: row.periodStart as string,
+		periodEnd: row.periodEnd as string,
+		isFeasible: row.isFeasible === 1,
+		createdAt: row.createdAt as Date,
+	}));
+}
+
 export async function getPlan(userId: number, planId: number) {
 	const [plans] = await pool.execute<RowDataPacket[]>(
 		`SELECT id, name, period_start AS periodStart, period_end AS periodEnd,
@@ -215,4 +234,15 @@ export async function getPlan(userId: number, planId: number) {
 		createdAt: plan.createdAt as Date,
 		days,
 	};
+}
+
+// Dostupnost i aktivnosti briše baza (ON DELETE CASCADE); zadaci ostaju
+export async function deletePlan(userId: number, planId: number) {
+	const [result] = await pool.execute<ResultSetHeader>(
+		"DELETE FROM plans WHERE id = ? AND user_id = ?",
+		[planId, userId],
+	);
+	if (result.affectedRows === 0) {
+		throw planNotFound();
+	}
 }
